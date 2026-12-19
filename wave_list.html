@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>WAVE LIST - マイプレイリスト</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+JP:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #ede9fe 50%, #fce7f3 100%);
+            color: #334155;
+            min-height: 100vh;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.78);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1.5px solid rgba(255, 255, 255, 0.9);
+            box-shadow: 0 20px 50px rgba(148, 163, 184, 0.25);
+        }
+        .track-item {
+            transition: background 0.15s ease, transform 0.12s ease;
+        }
+        .track-item:hover {
+            background: rgba(186, 230, 253, 0.45);
+        }
+        .track-item.active {
+            background: linear-gradient(90deg, rgba(165, 243, 252, 0.55), rgba(245, 208, 254, 0.35));
+            border-left: 3px solid #38bdf8;
+        }
+        .play-glow {
+            background: linear-gradient(145deg, #67e8f9 0%, #38bdf8 45%, #a78bfa 100%);
+            border: 3px solid rgba(255, 255, 255, 0.95);
+            box-shadow:
+                0 10px 24px rgba(56, 189, 248, 0.42),
+                inset 0 4px 8px rgba(255, 255, 255, 0.65),
+                inset 0 -4px 8px rgba(99, 102, 241, 0.25);
+            transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+        }
+        .play-glow:hover {
+            transform: scale(1.08) translateY(-1px);
+            box-shadow:
+                0 14px 30px rgba(129, 140, 248, 0.5),
+                inset 0 4px 10px rgba(255, 255, 255, 0.8),
+                inset 0 -4px 8px rgba(99, 102, 241, 0.28);
+        }
+        .play-glow:active {
+            transform: scale(0.94) translateY(2px);
+        }
+        .cute-icon-btn {
+            background: rgba(255, 255, 255, 0.82);
+            border: 1.5px solid rgba(255, 255, 255, 0.95);
+            box-shadow: 0 4px 12px rgba(148, 163, 184, 0.2), inset 0 2px 4px rgba(255, 255, 255, 0.9);
+            transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+        }
+        .cute-icon-btn:hover {
+            background: rgba(240, 249, 255, 0.98);
+            transform: translateY(-2px) scale(1.06);
+            box-shadow: 0 7px 16px rgba(56, 189, 248, 0.28);
+        }
+        .cute-icon-btn:active {
+            transform: scale(0.92);
+        }
+        .cute-add-btn {
+            background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+            border: 2px solid rgba(255, 255, 255, 0.92);
+            box-shadow: 0 6px 18px rgba(56, 189, 248, 0.38), inset 0 2px 5px rgba(255, 255, 255, 0.55);
+            transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+        }
+        .cute-add-btn:hover {
+            transform: translateY(-1px) scale(1.04);
+            box-shadow: 0 9px 22px rgba(129, 140, 248, 0.45), inset 0 2px 6px rgba(255, 255, 255, 0.7);
+        }
+        .cute-add-btn:active {
+            transform: scale(0.95);
+        }
+        /* カスタムシークバー */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(148, 163, 184, 0.28);
+            height: 6px;
+            border-radius: 999px;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: #38bdf8;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 8px rgba(56, 189, 248, 0.6);
+        }
+    </style>
+</head>
+<body class="p-3 sm:p-6 flex items-center justify-center">
+
+    <div class="w-full max-w-4xl grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6">
+
+        <!-- 左側：メインプレイヤー -->
+        <section class="md:col-span-5 glass-card rounded-[2rem] p-5 sm:p-6 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between mb-5">
+                    <span class="text-xs font-bold tracking-widest uppercase text-sky-500">NOW PLAYING</span>
+                    <span class="text-xs font-semibold text-slate-400" id="trackCounter">0 / 0</span>
+                </div>
+
+                <!-- アルバムアート＆ビジュアライザー -->
+                <div class="relative aspect-square w-full rounded-3xl overflow-hidden bg-gradient-to-br from-sky-200/70 via-indigo-100/80 to-pink-100/80 border border-white/80 shadow-inner flex flex-col items-center justify-center mb-5 p-4">
+                    <div id="discIcon" class="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-gradient-to-tr from-sky-400 via-cyan-200 to-indigo-300 shadow-lg border-4 border-white/80 flex items-center justify-center mb-3 transition-transform duration-300">
+                        <div class="w-9 h-9 rounded-full bg-white/90 shadow-inner border border-sky-100 flex items-center justify-center">
+                            <div class="w-2.5 h-2.5 rounded-full bg-sky-400"></div>
+                        </div>
+                    </div>
+                    <canvas id="vizCanvas" class="w-full h-14 rounded-lg opacity-90"></canvas>
+                </div>
+
+                <!-- 曲名・アーティスト -->
+                <div class="text-center mb-5">
+                    <h1 id="currentTitle" class="text-xl sm:text-2xl font-extrabold truncate text-slate-800">曲を追加して再生しよう</h1>
+                    <p id="currentArtist" class="text-xs sm:text-sm text-slate-500 mt-1">右の「＋ 曲を追加」から音声ファイルを選択</p>
+                </div>
+            </div>
+
+            <div>
+                <!-- シークバー -->
+                <div class="mb-4">
+                    <input id="seekBar" type="range" min="0" max="100" value="0" class="w-full">
+                    <div class="flex justify-between text-[11px] text-slate-400 mt-1 font-mono font-semibold">
+                        <span id="curTime">0:00</span>
+                        <span id="durTime">0:00</span>
+                    </div>
+                </div>
+
+                <!-- コントロールボタン（すべてSVGアイコン） -->
+                <div class="flex items-center justify-center space-x-3 sm:space-x-4 mb-5">
+                    <button id="shuffleBtn" class="cute-icon-btn w-10 h-10 rounded-full flex items-center justify-center text-slate-400 hover:text-sky-500 cursor-pointer" title="シャッフル">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                            <polyline points="16 3 21 3 21 8"></polyline>
+                            <line x1="4" y1="20" x2="21" y2="3"></line>
+                            <polyline points="21 16 21 21 16 21"></polyline>
+                            <line x1="15" y1="15" x2="21" y2="21"></line>
+                            <line x1="4" y1="4" x2="9" y2="9"></line>
+                        </svg>
+                    </button>
+                    <button id="prevBtn" class="cute-icon-btn w-11 h-11 rounded-full flex items-center justify-center text-sky-600 hover:text-sky-500 cursor-pointer" title="前の曲">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"></path>
+                        </svg>
+                    </button>
+                    <button id="playBtn" class="play-glow w-16 h-16 rounded-full flex items-center justify-center text-white cursor-pointer" title="再生 / 一時停止">
+                        <svg id="playIcon" class="w-7 h-7 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M8 5v14l11-7z"></path>
+                        </svg>
+                        <svg id="pauseIcon" class="w-7 h-7 hidden" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"></path>
+                        </svg>
+                    </button>
+                    <button id="nextBtn" class="cute-icon-btn w-11 h-11 rounded-full flex items-center justify-center text-sky-600 hover:text-sky-500 cursor-pointer" title="次の曲">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"></path>
+                        </svg>
+                    </button>
+                    <button id="repeatBtn" class="cute-icon-btn w-10 h-10 rounded-full flex items-center justify-center text-slate-400 hover:text-sky-500 cursor-pointer" title="リピート">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                            <polyline points="17 1 21 5 17 9"></polyline>
+                            <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+                            <polyline points="7 23 3 19 7 15"></polyline>
+                            <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- 音量バー -->
+                <div class="flex items-center space-x-2 px-1">
+                    <svg class="w-4 h-4 text-sky-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                    </svg>
+                    <input id="volBar" type="range" min="0" max="1" step="0.01" value="0.75" class="w-full">
+                </div>
+            </div>
+        </section>
+
+        <!-- 右側：プレイリスト / みんなの投稿 -->
+        <section class="md:col-span-7 glass-card rounded-[2rem] p-5 sm:p-6 flex flex-col min-h-[460px]">
+            <!-- タブ切り替え（マイリスト / みんなの投稿） -->
+            <div class="flex items-center space-x-2 mb-4 bg-white/60 p-1 rounded-full border border-white/80">
+                <button id="tabMyList" class="flex-1 py-2 rounded-full text-xs sm:text-sm font-bold transition cursor-pointer bg-gradient-to-r from-sky-400 to-indigo-400 text-white shadow-sm">
+                    マイリスト
+                </button>
+                <button id="tabFeed" class="flex-1 py-2 rounded-full text-xs sm:text-sm font-bold transition cursor-pointer text-slate-500 hover:text-sky-600">
+                    みんなの投稿
+                </button>
+            </div>
+
+            <!-- マイリスト表示エリア -->
+            <div id="myListView" class="flex-1 flex flex-col min-h-0">
+                <div class="flex items-center justify-between gap-2 pb-4 border-b border-slate-200/70 mb-3">
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-bold text-slate-800 flex items-center gap-2">
+                            <svg class="w-5 h-5 text-sky-500" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                <path d="M9 18V5l12-2v13"></path>
+                                <circle cx="6" cy="18" r="3"></circle>
+                                <circle cx="18" cy="16" r="3"></circle>
+                            </svg>
+                            <span>プレイリスト</span>
+                        </h2>
+                    </div>
+                    <div class="flex items-center space-x-2 shrink-0">
+                        <button id="shareBtn" class="cute-icon-btn text-sky-600 font-bold text-xs sm:text-sm px-3.5 py-2 rounded-full cursor-pointer flex items-center space-x-1.5" title="みんなの投稿にシェア">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                <circle cx="18" cy="5" r="3"></circle>
+                                <circle cx="6" cy="12" r="3"></circle>
+                                <circle cx="18" cy="19" r="3"></circle>
+                                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                            </svg>
+                            <span>投稿する</span>
+                        </button>
+                        <label class="cute-add-btn shrink-0 text-white font-bold text-xs sm:text-sm px-4 py-2 rounded-full cursor-pointer flex items-center space-x-1.5">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                <line x1="12" y1="5" x2="12" y2="19"></line>
+                                <line x1="5" y1="12" x2="19" y2="12"></line>
+                            </svg>
+                            <span>曲を追加</span>
+                            <input id="fileInput" type="file" accept="audio/*" multiple class="hidden">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- マイリスト検索バー -->
+                <div class="relative mb-3">
+                    <svg class="w-4 h-4 text-sky-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input id="myListSearch" type="text" placeholder="曲名で検索..." class="w-full pl-9 pr-4 py-2 rounded-full bg-white/80 border border-sky-100 text-xs sm:text-sm text-slate-700 placeholder-slate-400 focus:outline-none focus:border-sky-300 shadow-sm">
+                </div>
+
+                <!-- 曲リスト -->
+                <div id="playlistEl" class="flex-1 overflow-y-auto space-y-1.5 pr-1 max-h-[340px]">
+                    <div id="emptyHint" class="h-full flex flex-col items-center justify-center text-center py-12 text-slate-400">
+                        <div class="w-14 h-14 rounded-2xl bg-sky-100/80 flex items-center justify-center mb-3">
+                            <svg class="w-7 h-7 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                <path d="M9 18V5l12-2v13"></path>
+                                <circle cx="6" cy="18" r="3"></circle>
+                                <circle cx="18" cy="16" r="3"></circle>
+                            </svg>
+                        </div>
+                        <p class="text-sm font-semibold text-slate-600">まだ曲がありません</p>
+                        <p class="text-xs mt-1 text-slate-400">上の「＋ 曲を追加」ボタンから<br>端末にある曲を追加してね！</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- みんなの投稿（SNSタイムライン）表示エリア -->
+            <div id="feedView" class="hidden flex-1 flex flex-col min-h-0">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-200/70 mb-3">
+                    <h2 class="text-lg font-bold text-slate-800">みんなのプレイリスト</h2>
+                    <button id="openPostFromFeedBtn" class="cute-add-btn text-white font-bold text-xs px-3.5 py-1.5 rounded-full cursor-pointer">
+                        ＋ シェアする
+                    </button>
+                </div>
+                <!-- みんなの投稿検索バー -->
+                <div class="relative mb-3">
+                    <svg class="w-4 h-4 text-sky-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input id="feedSearch" type="text" placeholder="曲名・投稿者・コメントで検索..." class="w-full pl-9 pr-4 py-2 rounded-full bg-white/80 border border-sky-100 text-xs sm:text-sm text-slate-700 placeholder-slate-400 focus:outline-none focus:border-sky-300 shadow-sm">
+                </div>
+                <div id="feedListEl" class="flex-1 overflow-y-auto space-y-3 pr-1 max-h-[340px]"></div>
+            </div>
+        </section>
+    </div>
+
+    <!-- SNS投稿モーダル -->
+    <div id="shareModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/35 backdrop-blur-sm">
+        <div class="glass-card rounded-3xl p-5 sm:p-6 w-full max-w-md">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-lg font-bold text-slate-800">みんなの投稿にシェア</h3>
+                <button id="closeShareModal" class="cute-icon-btn w-8 h-8 rounded-full flex items-center justify-center text-slate-500 cursor-pointer" title="閉じる">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="space-y-3 mb-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">ニックネーム</label>
+                    <input id="postAuthor" type="text" placeholder="例: みずいろ" value="あなた" class="w-full px-3.5 py-2 rounded-2xl bg-white/85 border border-sky-100 text-sm text-slate-700 focus:outline-none focus:border-sky-300">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">曲のタイトル</label>
+                    <input id="postTitle" type="text" placeholder="例: Aquarium" class="w-full px-3.5 py-2 rounded-2xl bg-white/85 border border-sky-100 text-sm text-slate-700 focus:outline-none focus:border-sky-300">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">投稿する曲（音声ファイル）</label>
+                    <label class="flex items-center justify-center space-x-2 w-full py-2.5 px-3 rounded-2xl bg-sky-50/90 hover:bg-sky-100/80 border border-dashed border-sky-300 text-sky-600 text-xs font-bold cursor-pointer transition">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                            <path d="M9 18V5l12-2v13"></path>
+                            <circle cx="6" cy="18" r="3"></circle>
+                            <circle cx="18" cy="16" r="3"></circle>
+                        </svg>
+                        <span id="postFileName">端末から音声ファイルを選ぶ (MP3/WAV等)</span>
+                        <input id="postFileInput" type="file" accept="audio/*" class="hidden">
+                    </label>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">ひとことコメント</label>
+                    <textarea id="postComment" placeholder="この曲のおすすめポイントや雰囲気！" class="w-full h-20 p-3 rounded-2xl bg-white/85 border border-sky-100 text-sm text-slate-700 focus:outline-none focus:border-sky-300 resize-none"></textarea>
+                </div>
+                <p id="postTracksPreview" class="text-[11px] text-slate-500 bg-sky-50/80 px-3 py-2 rounded-xl border border-sky-100"></p>
+            </div>
+            <button id="submitPostBtn" class="cute-add-btn w-full py-2.5 rounded-full text-white font-bold text-sm cursor-pointer">
+                タイムラインに投稿する
+            </button>
+            <p id="copyStatus" class="text-center text-xs font-bold text-rose-500 mt-2 h-4"></p>
+        </div>
+    </div>
+
+    <script>
+        const audio = new Audio();
+        audio.volume = 0.75;
+
+        // UI要素
+        const fileInput = document.getElementById('fileInput');
+        const playlistEl = document.getElementById('playlistEl');
+        const emptyHint = document.getElementById('emptyHint');
+        const currentTitle = document.getElementById('currentTitle');
+        const currentArtist = document.getElementById('currentArtist');
+        const trackCounter = document.getElementById('trackCounter');
+        const discIcon = document.getElementById('discIcon');
+        const seekBar = document.getElementById('seekBar');
+        const curTime = document.getElementById('curTime');
+        const durTime = document.getElementById('durTime');
+        const playBtn = document.getElementById('playBtn');
+        const playIcon = document.getElementById('playIcon');
+        const pauseIcon = document.getElementById('pauseIcon');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const shuffleBtn = document.getElementById('shuffleBtn');
+        const repeatBtn = document.getElementById('repeatBtn');
+        const volBar = document.getElementById('volBar');
+        const vizCanvas = document.getElementById('vizCanvas');
+        const vctx = vizCanvas.getContext('2d');
+        const shareBtn = document.getElementById('shareBtn');
+        const shareModal = document.getElementById('shareModal');
+        const closeShareModal = document.getElementById('closeShareModal');
+        const copyStatus = document.getElementById('copyStatus');
+        const tabMyList = document.getElementById('tabMyList');
+        const tabFeed = document.getElementById('tabFeed');
+        const myListView = document.getElementById('myListView');
+        const feedView = document.getElementById('feedView');
+        const feedListEl = document.getElementById('feedListEl');
+        const openPostFromFeedBtn = document.getElementById('openPostFromFeedBtn');
+        const postAuthor = document.getElementById('postAuthor');
+        const postTitle = document.getElementById('postTitle');
+        const postComment = document.getElementById('postComment');
+        const postFileInput = document.getElementById('postFileInput');
+        const postFileName = document.getElementById('postFileName');
+        const postTracksPreview = document.getElementById('postTracksPreview');
+        const submitPostBtn = document.getElementById('submitPostBtn');
+        const myListSearch = document.getElementById('myListSearch');
+        const feedSearch = document.getElementById('feedSearch');
+
+        let selectedPostAudioUrl = null;
+        let selectedPostFileName = '';
+        let tracks = [];
+        let currentIndex = -1;
+        let isShuffle = false;
+        let isRepeat = false;
+
+        // サンプル投稿用の可愛らしいオルゴール／ローファイ風WAV音源をその場で生成
+        function createSampleSongUrl(notes, bpm = 120) {
+            const sampleRate = 22050;
+            const beatSec = 60 / bpm;
+            const duration = notes.length * beatSec;
+            const numSamples = Math.floor(sampleRate * duration);
+            const buffer = new ArrayBuffer(44 + numSamples * 2);
+            const view = new DataView(buffer);
+
+            const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+            writeStr(0, 'RIFF');
+            view.setUint32(4, 36 + numSamples * 2, true);
+            writeStr(8, 'WAVE');
+            writeStr(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeStr(36, 'data');
+            view.setUint32(40, numSamples * 2, true);
+
+            for (let i = 0; i < numSamples; i++) {
+                const t = i / sampleRate;
+                const idx = Math.min(notes.length - 1, Math.floor(t / beatSec));
+                const localT = t - idx * beatSec;
+                const freq = notes[idx];
+                let sample = 0;
+                if (freq > 0) {
+                    const env = Math.exp(-localT * 4.5) * Math.min(1, localT * 60);
+                    sample = (Math.sin(2 * Math.PI * freq * t) * 0.65 + Math.sin(4 * Math.PI * freq * t) * 0.2) * env * 0.45;
+                }
+                view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sample)) * 32767, true);
+            }
+            return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+        }
+
+        // SNSタイムライン投稿データ（実際に聴けるサンプル曲付き）
+        let posts = [
+            {
+                id: 'sample-1',
+                author: 'あおい',
+                title: 'Aquarium',
+                comment: '透明感あって勉強がめちゃくちゃ捗る！おすすめの1曲です。',
+                audioUrl: createSampleSongUrl([
+                    523.25, 659.25, 783.99, 987.77, 783.99, 659.25, 587.33, 659.25,
+                    493.88, 587.33, 739.99, 880.00, 739.99, 587.33, 523.25, 0
+                ], 135),
+                likes: 12,
+                liked: false,
+                time: '2時間前'
+            },
+            {
+                id: 'sample-2',
+                author: 'そら',
+                title: 'Pastel Sky',
+                comment: '帰り道に聴きたくなるふんわりした曲。',
+                audioUrl: createSampleSongUrl([
+                    440.00, 523.25, 659.25, 587.33, 523.25, 493.88, 440.00, 0,
+                    392.00, 493.88, 587.33, 659.25, 587.33, 493.88, 440.00, 0
+                ], 112),
+                likes: 7,
+                liked: false,
+                time: '昨日'
+            }
+        ];
+
+        // ビジュアライザー（Web Audio API）
+        let audioCtx, analyser, sourceNode, dataArray;
+        function initVisualizer() {
+            if (audioCtx) {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                return;
+            }
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            try {
+                audioCtx = new AC();
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 64;
+                dataArray = new Uint8Array(analyser.frequencyBinCount);
+                sourceNode = audioCtx.createMediaElementSource(audio);
+                sourceNode.connect(analyser);
+                analyser.connect(audioCtx.destination);
+            } catch (e) {}
+        }
+
+        function setPlayingUI(isPlaying) {
+            playIcon.classList.toggle('hidden', isPlaying);
+            pauseIcon.classList.toggle('hidden', !isPlaying);
+            if (isPlaying) {
+                discIcon.classList.add('animate-spin');
+                discIcon.style.animationDuration = '8s';
+            } else {
+                discIcon.classList.remove('animate-spin');
+            }
+        }
+
+        function drawVisualizer() {
+            requestAnimationFrame(drawVisualizer);
+            const w = vizCanvas.width = vizCanvas.clientWidth || 300;
+            const h = vizCanvas.height = vizCanvas.clientHeight || 64;
+            vctx.clearRect(0, 0, w, h);
+
+            const bars = 24;
+            const gap = 3;
+            const bw = (w - gap * (bars - 1)) / bars;
+
+            if (analyser && !audio.paused) {
+                analyser.getByteFrequencyData(dataArray);
+            }
+
+            for (let i = 0; i < bars; i++) {
+                const val = (analyser && !audio.paused) ? (dataArray[i] / 255) : 0.08 + Math.sin(Date.now() * 0.004 + i * 0.4) * 0.04;
+                const bh = Math.max(4, val * h * 0.92);
+                const x = i * (bw + gap);
+                const y = h - bh;
+
+                const grad = vctx.createLinearGradient(0, y, 0, h);
+                grad.addColorStop(0, '#38bdf8');
+                grad.addColorStop(1, '#c084fc');
+                vctx.fillStyle = grad;
+                vctx.beginPath();
+                vctx.roundRect(x, y, bw, bh, 4);
+                vctx.fill();
+            }
+        }
+
+        function formatTime(sec) {
+            if (!isFinite(sec)) return '0:00';
+            const m = Math.floor(sec / 60);
+            const s = Math.floor(sec % 60);
+            return `${m}:${s < 10 ? '0' : ''}${s}`;
+        }
+
+        function renderPlaylist() {
+            playlistEl.innerHTML = '';
+            if (tracks.length === 0) {
+                playlistEl.appendChild(emptyHint);
+                trackCounter.textContent = '0 / 0';
+                return;
+            }
+            trackCounter.textContent = `${currentIndex >= 0 ? currentIndex + 1 : 0} / ${tracks.length}`;
+
+            const keyword = (myListSearch.value || '').trim().toLowerCase();
+            const filtered = tracks
+                .map((t, idx) => ({ t, idx }))
+                .filter(({ t }) => !keyword || t.title.toLowerCase().includes(keyword) || t.sub.toLowerCase().includes(keyword));
+
+            if (filtered.length === 0) {
+                const noHit = document.createElement('div');
+                noHit.className = 'text-center py-10 text-xs text-slate-400 font-semibold';
+                noHit.textContent = `「${myListSearch.value.trim()}」に一致する曲はありません`;
+                playlistEl.appendChild(noHit);
+                return;
+            }
+
+            filtered.forEach(({ t, idx }) => {
+                const row = document.createElement('div');
+                row.className = `track-item flex items-center justify-between p-3 rounded-2xl cursor-pointer ${idx === currentIndex ? 'active' : ''}`;
+                row.innerHTML = `
+                    <div class="flex items-center space-x-3 min-w-0">
+                        <span class="text-xs font-mono w-5 text-center ${idx === currentIndex ? 'text-sky-500 font-bold' : 'text-slate-400'}">
+                            ${idx === currentIndex ? '●' : idx + 1}
+                        </span>
+                        <div class="min-w-0">
+                            <div class="text-sm font-semibold truncate ${idx === currentIndex ? 'text-sky-700' : 'text-slate-700'}">${t.title}</div>
+                            <div class="text-[11px] text-slate-400 truncate">${t.sub}</div>
+                        </div>
+                    </div>
+                    <button class="del-btn text-slate-400 hover:text-rose-400 text-xs px-2 transition" title="リストから削除">削除</button>
+                `;
+                row.addEventListener('click', (e) => {
+                    if (e.target.classList.contains('del-btn')) {
+                        e.stopPropagation();
+                        removeTrack(idx);
+                        return;
+                    }
+                    playTrack(idx);
+                });
+                playlistEl.appendChild(row);
+            });
+        }
+
+        function playTrack(idx) {
+            if (idx < 0 || idx >= tracks.length) return;
+            initVisualizer();
+            currentIndex = idx;
+            const t = tracks[idx];
+            audio.src = t.url;
+            currentTitle.textContent = t.title;
+            currentArtist.textContent = t.sub;
+            audio.play().catch(() => {});
+            setPlayingUI(true);
+            renderPlaylist();
+        }
+
+        function removeTrack(idx) {
+            tracks.splice(idx, 1);
+            if (idx === currentIndex) {
+                audio.pause();
+                audio.src = '';
+                setPlayingUI(false);
+                if (tracks.length > 0) {
+                    currentIndex = Math.min(idx, tracks.length - 1);
+                    currentTitle.textContent = tracks[currentIndex].title;
+                    currentArtist.textContent = tracks[currentIndex].sub;
+                } else {
+                    currentIndex = -1;
+                    currentTitle.textContent = '曲を追加して再生しよう';
+                    currentArtist.textContent = '右の「＋ 曲を追加」から音声ファイルを選択';
+                }
+            } else if (idx < currentIndex) {
+                currentIndex--;
+            }
+            renderPlaylist();
+        }
+
+        function nextTrack() {
+            if (tracks.length === 0) return;
+            if (isShuffle && tracks.length > 1) {
+                let n = currentIndex;
+                while (n === currentIndex) n = Math.floor(Math.random() * tracks.length);
+                playTrack(n);
+            } else {
+                playTrack((currentIndex + 1) % tracks.length);
+            }
+        }
+
+        function prevTrack() {
+            if (tracks.length === 0) return;
+            playTrack((currentIndex - 1 + tracks.length) % tracks.length);
+        }
+
+        // ファイル追加
+        fileInput.addEventListener('change', (e) => {
+            const files = Array.from(e.target.files || []);
+            if (!files.length) return;
+            files.forEach(file => {
+                const name = file.name.replace(/\.[^/.]+$/, '');
+                tracks.push({
+                    title: name,
+                    sub: 'ローカルオーディオ',
+                    url: URL.createObjectURL(file)
+                });
+            });
+            renderPlaylist();
+            if (currentIndex === -1) playTrack(0);
+            fileInput.value = '';
+        });
+
+        playBtn.addEventListener('click', () => {
+            if (tracks.length === 0) return;
+            if (currentIndex === -1) { playTrack(0); return; }
+            initVisualizer();
+            if (audio.paused) {
+                audio.play().catch(() => {});
+                setPlayingUI(true);
+            } else {
+                audio.pause();
+                setPlayingUI(false);
+            }
+        });
+
+        nextBtn.addEventListener('click', nextTrack);
+        prevBtn.addEventListener('click', prevTrack);
+
+        shuffleBtn.addEventListener('click', () => {
+            isShuffle = !isShuffle;
+            shuffleBtn.classList.toggle('text-sky-500', isShuffle);
+            shuffleBtn.classList.toggle('text-slate-400', !isShuffle);
+        });
+        repeatBtn.addEventListener('click', () => {
+            isRepeat = !isRepeat;
+            audio.loop = isRepeat;
+            repeatBtn.classList.toggle('text-sky-500', isRepeat);
+            repeatBtn.classList.toggle('text-slate-400', !isRepeat);
+        });
+
+        audio.addEventListener('timeupdate', () => {
+            if (!audio.duration) return;
+            seekBar.value = (audio.currentTime / audio.duration) * 100;
+            curTime.textContent = formatTime(audio.currentTime);
+            durTime.textContent = formatTime(audio.duration);
+        });
+        audio.addEventListener('ended', () => {
+            if (!isRepeat) nextTrack();
+        });
+
+        seekBar.addEventListener('input', () => {
+            if (!audio.duration) return;
+            audio.currentTime = (seekBar.value / 100) * audio.duration;
+        });
+        volBar.addEventListener('input', () => {
+            audio.volume = Number(volBar.value);
+        });
+
+        // タブ切り替え
+        function switchTab(mode) {
+            const isMy = mode === 'my';
+            myListView.classList.toggle('hidden', !isMy);
+            feedView.classList.toggle('hidden', isMy);
+
+            tabMyList.className = isMy
+                ? 'flex-1 py-2 rounded-full text-xs sm:text-sm font-bold transition cursor-pointer bg-gradient-to-r from-sky-400 to-indigo-400 text-white shadow-sm'
+                : 'flex-1 py-2 rounded-full text-xs sm:text-sm font-bold transition cursor-pointer text-slate-500 hover:text-sky-600';
+            tabFeed.className = !isMy
+                ? 'flex-1 py-2 rounded-full text-xs sm:text-sm font-bold transition cursor-pointer bg-gradient-to-r from-sky-400 to-indigo-400 text-white shadow-sm'
+                : 'flex-1 py-2 rounded-full text-xs sm:text-sm font-bold transition cursor-pointer text-slate-500 hover:text-sky-600';
+
+            if (!isMy) renderFeed();
+        }
+
+        tabMyList.addEventListener('click', () => switchTab('my'));
+        tabFeed.addEventListener('click', () => switchTab('feed'));
+
+        // SNSタイムライン描画
+        function renderFeed() {
+            feedListEl.innerHTML = '';
+            const keyword = (feedSearch.value || '').trim().toLowerCase();
+            const filteredPosts = posts.filter(p =>
+                !keyword ||
+                p.title.toLowerCase().includes(keyword) ||
+                p.author.toLowerCase().includes(keyword) ||
+                p.comment.toLowerCase().includes(keyword)
+            );
+
+            if (filteredPosts.length === 0) {
+                const noHit = document.createElement('div');
+                noHit.className = 'text-center py-10 text-xs text-slate-400 font-semibold';
+                noHit.textContent = `「${feedSearch.value.trim()}」に一致する投稿はありません`;
+                feedListEl.appendChild(noHit);
+                return;
+            }
+
+            filteredPosts.forEach(p => {
+                const card = document.createElement('div');
+                card.className = 'p-4 rounded-2xl bg-white/75 border border-white shadow-sm space-y-2';
+                const playControl = p.audioUrl
+                    ? `<button class="play-post-btn cute-add-btn px-3.5 py-1.5 rounded-full text-white text-xs font-bold flex items-center space-x-1.5 cursor-pointer">
+                            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>
+                            <span>この曲を再生</span>
+                       </button>`
+                    : `<span class="inline-block text-[11px] font-semibold bg-slate-100 text-slate-400 px-2.5 py-1 rounded-full">サンプル投稿</span>`;
+                card.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center space-x-2">
+                            <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-sky-300 to-indigo-300 text-white text-xs font-bold flex items-center justify-center shadow-sm">
+                                ${p.author.slice(0, 1)}
+                            </div>
+                            <div>
+                                <div class="text-xs font-bold text-slate-700">${p.author}</div>
+                                <div class="text-[10px] text-slate-400">${p.time}</div>
+                            </div>
+                        </div>
+                        <button class="like-btn cute-icon-btn px-3 py-1 rounded-full text-xs font-bold flex items-center space-x-1 cursor-pointer ${p.liked ? 'text-rose-500' : 'text-slate-400'}">
+                            <svg class="w-3.5 h-3.5" fill="${p.liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                            </svg>
+                            <span>${p.likes}</span>
+                        </button>
+                    </div>
+                    <h3 class="text-sm font-bold text-slate-800">${p.title}</h3>
+                    <p class="text-xs text-slate-600 leading-relaxed">${p.comment}</p>
+                    <div class="pt-1 flex items-center justify-between">${playControl}</div>
+                `;
+                card.querySelector('.like-btn').addEventListener('click', () => {
+                    p.liked = !p.liked;
+                    p.likes += p.liked ? 1 : -1;
+                    renderFeed();
+                });
+                const playPostBtn = card.querySelector('.play-post-btn');
+                if (playPostBtn) {
+                    playPostBtn.addEventListener('click', () => {
+                        initVisualizer();
+                        audio.src = p.audioUrl;
+                        currentTitle.textContent = p.title;
+                        currentArtist.textContent = `${p.author} さんの投稿`;
+                        audio.play().catch(() => {});
+                        setPlayingUI(true);
+                    });
+                }
+                feedListEl.appendChild(card);
+            });
+        }
+
+        // 投稿モーダルを開く
+        function openShareModal() {
+            copyStatus.textContent = '';
+            selectedPostAudioUrl = null;
+            selectedPostFileName = '';
+            postFileInput.value = '';
+            postFileName.textContent = '端末から音声ファイルを選ぶ (MP3/WAV等)';
+
+            if (currentIndex >= 0 && tracks[currentIndex]) {
+                postTracksPreview.textContent = `※ ファイル未選択の場合は、今再生中の「${tracks[currentIndex].title}」を投稿します。`;
+                if (!postTitle.value.trim()) postTitle.value = tracks[currentIndex].title;
+            } else {
+                postTracksPreview.textContent = '※ 上から投稿したい曲（音声ファイル）を選んでね！';
+            }
+            shareModal.classList.remove('hidden');
+        }
+
+        postFileInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            selectedPostAudioUrl = URL.createObjectURL(file);
+            selectedPostFileName = file.name.replace(/\.[^/.]+$/, '');
+            postFileName.textContent = file.name;
+            if (!postTitle.value.trim()) postTitle.value = selectedPostFileName;
+            postTracksPreview.textContent = `選択中: ${file.name}`;
+        });
+
+        shareBtn.addEventListener('click', openShareModal);
+        openPostFromFeedBtn.addEventListener('click', openShareModal);
+
+        closeShareModal.addEventListener('click', () => {
+            shareModal.classList.add('hidden');
+        });
+
+        shareModal.addEventListener('click', (e) => {
+            if (e.target === shareModal) shareModal.classList.add('hidden');
+        });
+
+        submitPostBtn.addEventListener('click', () => {
+            const author = postAuthor.value.trim() || 'ななしさん';
+            const comment = postComment.value.trim() || 'おすすめの1曲です！';
+            let audioUrl = selectedPostAudioUrl;
+            let title = postTitle.value.trim();
+
+            if (!audioUrl && currentIndex >= 0 && tracks[currentIndex]) {
+                audioUrl = tracks[currentIndex].url;
+                if (!title) title = tracks[currentIndex].title;
+            }
+            if (!audioUrl) {
+                copyStatus.textContent = '投稿する曲（音声ファイル）を選んでね！';
+                return;
+            }
+            if (!title) title = selectedPostFileName || '無題の曲';
+
+            posts.unshift({
+                id: 'post-' + Date.now(),
+                author,
+                title,
+                comment,
+                audioUrl,
+                likes: 0,
+                liked: false,
+                time: 'たった今'
+            });
+            postTitle.value = '';
+            postComment.value = '';
+            selectedPostAudioUrl = null;
+            shareModal.classList.add('hidden');
+            switchTab('feed');
+        });
+
+        myListSearch.addEventListener('input', renderPlaylist);
+        feedSearch.addEventListener('input', renderFeed);
+
+        drawVisualizer();
+    </script>
+</body>
+</html>
